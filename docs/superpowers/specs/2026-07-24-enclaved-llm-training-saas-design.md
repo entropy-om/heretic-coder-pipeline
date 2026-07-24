@@ -85,6 +85,85 @@ not a clean-slate design, it's a productization plan for working code.
 | Cost-safety | `box_watcher.py` — polls and auto-stops on done/crash | Generalize per-cloud (AWS billing APIs, GCP billing, etc.), sell as a real feature line ("runaway spend protection"), not just internal ops hygiene. |
 | Root-cause diagnosis | Manual, this session (bad-host detection, packing/masking empirical verification, tool-schema mismatch discovery, stale hardcoded-default catch) | This is the hardest thing to productize and the biggest moat if done well — a library of known failure signatures (bad host despite API saying "running", undertraining from step-math errors when packing toggles, train/eval format mismatches) that the platform checks automatically instead of requiring a human to notice, as happened tonight. |
 
+## API layer
+
+REST, versioned (`/v1/`), additive-only changes preferred — enterprise
+customers on annual contracts do not tolerate breaking API changes. All
+resources scoped to an org (tenant); auth via API key or OAuth2
+client-credentials per org.
+
+**Resources:**
+
+- **Credentials** — a registered BYOC connection (scoped IAM role ARN or
+  cloud API key). Write-once: the secret is never returned in plaintext after
+  creation, only a redacted reference + a connection-health status.
+  - `POST /v1/credentials` — register a new cloud credential.
+  - `GET /v1/credentials` — list (redacted).
+  - `DELETE /v1/credentials/{id}` — revoke.
+- **Runs** — one pipeline execution (mirrors `stage2/run_stage2.py`'s
+  lifecycle: `preparing_data` → `training` → `evaluating` → `done`).
+  - `POST /v1/runs` — start a run: `{model, family, credential_id, cloud,
+    region, stage_config}` where `stage_config` mirrors today's env-var knobs
+    (max_steps/epochs, packing on/off, dataset sources, hf_repo target).
+    **Requires an idempotency key** — this session hit exactly the failure
+    idempotency keys prevent (a controller retry could double-provision an
+    instance instead of reusing the existing labeled one); make it a
+    first-class API contract requirement, not an internal implementation
+    detail.
+  - `GET /v1/runs/{id}` — current status: stage, step, loss, metrics,
+    verdict, error (mirrors today's `status.json` shape exactly).
+  - `GET /v1/runs/{id}/events` — Server-Sent Events stream for live updates
+    (directly ports `dashboard.py`'s `/events` endpoint).
+  - `POST /v1/runs/{id}/cancel` — stop a run; triggers the cost-safety
+    watcher's stop path.
+  - `GET /v1/runs` — list/paginate, filterable by stage/verdict/date.
+- **Verdicts** — the signed audit record for a completed run: metrics,
+  thresholds, pass/fail, error text (if any), timestamps, and the software
+  provenance hash (Nix flake lock / store path signature — see Compliance
+  architecture). Read-only, immutable once written.
+  - `GET /v1/runs/{id}/verdict`
+  - `GET /v1/runs/{id}/verdict/export` — signed PDF/JSON for the customer's
+    own compliance records.
+- **Webhooks** — customer registers a URL to receive terminal-run events
+  (directly generalizes the already-built `PIPELINE_WEBHOOK_URL` pattern).
+  Payloads are HMAC-signed so the customer can verify authenticity — the
+  "verified rigor" pillar extended to the integration layer itself, not just
+  the training result.
+
+## UI / client design system (text-only — no mockups this pass)
+
+**Visual language:** dark-first (standard for an ops/monitoring tool,
+reduces eye strain for engineers watching long-running jobs), the amber
+(in-progress) → teal (done/passed) → coral (failed) semantic palette already
+validated on tonight's live dashboard, mono type for data/metrics paired with
+a plain sans for prose/labels (same pairing already tested tonight).
+
+**Core screens:**
+- **Run list** — table of runs, filterable by stage/verdict/date, matching
+  the `GET /v1/runs` resource directly.
+- **Run detail** — stage timeline, live log tail, metrics-vs-gate table;
+  directly ports tonight's dashboard card layout (stage card + active-run
+  panel) into a per-run permanent view rather than a single live pipeline.
+- **Verdict / audit record viewer** — needs to read as an official,
+  exportable compliance artifact: signature and provenance hash displayed
+  prominently, one-click export, not styled like the rest of the "ops tool"
+  chrome around it.
+- **Credential management** — connection health check, redacted secrets,
+  revoke action.
+- **Org/billing** — usage against the committed-run tier (see Pricing),
+  team/seat management.
+
+**The "living" visual signature from tonight (garden growth tied to real
+training progress, real-sky starfield, confetti on pass) is an opt-in
+preference, not the default enterprise skin.** Compliance buyers want the
+console to read as serious by default; the engineers actually watching runs
+day to day can turn on the ambient/delightful version in their own settings.
+Same reduced-motion and accessibility floor as tonight's dashboard (WCAG AA
+contrast, keyboard navigation, `prefers-reduced-motion` respected) — some
+enterprise procurement checklists require an accessibility conformance
+statement (VPAT), so this isn't optional polish, it's a sales-blocking
+requirement to get right from the start.
+
 ## Compliance architecture: the right tool at each layer
 
 The compliance story isn't one silver-bullet technology — it's a stack, each
@@ -142,6 +221,13 @@ buyer (technical + compliance). Land via 2-3 **design partners** (see MVP
 scope) before building a general-purpose console — extract pricing,
 onboarding friction, and the real list of cloud-specific failure modes from
 those engagements before generalizing.
+
+**Support & sales channel:** a dedicated Slack Connect channel per
+interested/active customer, shared between their team and our sales +
+solutions engineering. No separate ticketing tool for MVP — matches the
+high-touch, design-partner-scale motion above. Known limitation, not a v1
+concern: this doesn't scale past a handful of concurrent customers; revisit
+with a proper support/ticketing tool once past the design-partner phase.
 
 ## Competitive differentiation / moat
 
