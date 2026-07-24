@@ -123,7 +123,7 @@ def _evaluate(target: str, check_swebench: bool) -> dict:
 def publish(status: Status, folder: str) -> None:
     from huggingface_hub import HfApi
     api = HfApi()
-    api.create_repo(repo_id=HF_REPO_ID, private=True, exist_ok=True)
+    api.create_repo(repo_id=HF_REPO_ID, private=False, exist_ok=True)
     api.upload_folder(folder_path=folder, repo_id=HF_REPO_ID)
     update_status(status, hf_repo=HF_REPO_ID)
 

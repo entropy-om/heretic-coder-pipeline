@@ -113,7 +113,7 @@ def publish(status: Status) -> None:
 
     from huggingface_hub import HfApi
     api = HfApi()
-    api.create_repo(repo_id=HF_REPO_ID, private=True, exist_ok=True)
+    api.create_repo(repo_id=HF_REPO_ID, private=False, exist_ok=True)
     # The merged bf16 safetensors — the standard, directly-loadable HF model.
     api.upload_folder(folder_path=MERGED_OUT, repo_id=HF_REPO_ID)
     # Unsloth's save_pretrained_gguf(GGUF_OUT, ...) leaves an intermediate bf16

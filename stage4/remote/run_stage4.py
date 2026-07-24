@@ -131,7 +131,7 @@ PIPELINE_URL = "https://github.com/entropy-om/heretic-coder-pipeline"
 def publish(status: Status, gguf_dir: str) -> None:
     from huggingface_hub import HfApi
     api = HfApi()
-    api.create_repo(repo_id=HF_REPO_ID, private=True, exist_ok=True)
+    api.create_repo(repo_id=HF_REPO_ID, private=False, exist_ok=True)
     api.upload_folder(folder_path=gguf_dir, repo_id=HF_REPO_ID)
     try:  # every new repo gets a model card; a card failure never fails the publish
         from shared.model_card import push_card

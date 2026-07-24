@@ -191,7 +191,7 @@ def publish(status: Status) -> None:
     from huggingface_hub import HfApi
 
     api = HfApi()
-    api.create_repo(repo_id=HF_REPO_ID, private=True, exist_ok=True)
+    api.create_repo(repo_id=HF_REPO_ID, private=False, exist_ok=True)
     api.upload_folder(folder_path=EXPORT_DIR, repo_id=HF_REPO_ID)
     # Every new repo gets a model card — never ship weights without one.
     try:

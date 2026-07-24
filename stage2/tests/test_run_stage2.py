@@ -83,7 +83,7 @@ def test_publish_uploads_merged_folder_and_gguf_file_not_gguf_dir(tmp_path, monk
     status = Status.new("0")
     rs.publish(status)
 
-    assert calls["create_repo"] == [{"repo_id": rs.HF_REPO_ID, "private": True, "exist_ok": True}]
+    assert calls["create_repo"] == [{"repo_id": rs.HF_REPO_ID, "private": False, "exist_ok": True}]
     assert calls["upload_folder"] == [{"folder_path": rs.MERGED_OUT, "repo_id": rs.HF_REPO_ID}]
     assert len(calls["upload_file"]) == 1
     assert calls["upload_file"][0]["path_in_repo"] == "gguf/model.Q4_K_M.gguf"
