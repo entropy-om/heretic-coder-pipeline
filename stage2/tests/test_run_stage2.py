@@ -78,6 +78,7 @@ def test_publish_uploads_merged_folder_and_gguf_file_not_gguf_dir(tmp_path, monk
         if pattern.endswith("_gguf/*.gguf") else [],
     )
     monkeypatch.setattr("shared.model_card.push_card", lambda *a, **kw: None)
+    monkeypatch.setattr("shared.dataset_publish.publish_dataset", lambda *a, **kw: None)
 
     from status_io import Status
     status = Status.new("0")

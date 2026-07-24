@@ -138,6 +138,12 @@ def publish(status: Status) -> None:
                            "swebench_resolve": status.swebench_resolve})
     except Exception as error:  # a card failure must not fail the publish
         print(f"model card push failed (non-fatal): {error}")
+    # Training data is open too — publish it alongside the weights.
+    try:
+        from shared.dataset_publish import publish_dataset
+        publish_dataset(DATA_PATH, HF_REPO_ID)
+    except Exception as error:
+        print(f"dataset publish failed (non-fatal): {error}")
     # Third copy to Google Drive (best-effort; HF is primary).
     try:
         from shared.gdrive_backup import backup

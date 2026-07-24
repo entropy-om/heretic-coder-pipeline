@@ -95,6 +95,11 @@ def publish(status: Status) -> None:
                            "swebench_resolve": status.swebench_resolve})
     except Exception as error:
         print(f"model card push failed (non-fatal): {error}")
+    try:  # training data is open too — publish it alongside the weights
+        from shared.dataset_publish import publish_dataset
+        publish_dataset(DATA_PATH, HF_REPO_ID)
+    except Exception as error:
+        print(f"dataset publish failed (non-fatal): {error}")
     update_status(status, hf_repo=HF_REPO_ID)
 
 
