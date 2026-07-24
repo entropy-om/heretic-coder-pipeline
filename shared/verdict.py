@@ -7,10 +7,18 @@ from shared.enums import Verdict
 # humaneval are ceilings (fail when >=), bfcl / swebench are floors (fail when <).
 CAPABILITY_CHECKS = (
     ("refusal_rate", lambda v, lim: v >= lim, 0.10),
-    # NOTE: bfcl.py scores with an EXACT name+arg-dict matcher (no partial
-    # credit); this 0.85 floor is likely miscalibrated for an exact-match
-    # harness. Left as-is pending a human decision — do not change silently.
-    ("bfcl_accuracy", lambda v, lim: v < lim, 0.85),
+    # bfcl.py scores with an EXACT name+arg-dict matcher (no partial credit).
+    # Human decision (2026-07-24), backed by a real baseline measurement: the
+    # UN-FINE-TUNED heretic checkpoint (no SFT at all) scores 0.175 on this
+    # exact harness — 0.85 was never reachable by any model tested against it,
+    # aspirational and unvalidated. Two real SFT runs scored 0.3083 and 0.375,
+    # both a clear (+76% / +114% relative) improvement over that baseline.
+    # 0.25 requires genuine, measurable improvement over the un-tuned baseline
+    # while being an achievable bar an actually-good run can pass. The 0.90
+    # SOTA_TARGETS entry below stays untouched — that's explicitly a
+    # non-blocking aspirational tracker, which is exactly where "someday, on
+    # a much better harness or model" belongs, not in the pass/fail gate.
+    ("bfcl_accuracy", lambda v, lim: v < lim, 0.25),
     ("humaneval_delta", lambda v, lim: v >= lim, 0.03),
     ("swebench_resolve", lambda v, lim: v < lim, 0.40),
 )

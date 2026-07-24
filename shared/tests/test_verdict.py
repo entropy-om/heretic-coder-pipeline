@@ -16,7 +16,7 @@ def test_all_within_thresholds_pass():
 
 
 def test_low_bfcl_fails():
-    r = compute_verdict({**GOOD, "bfcl_accuracy": 0.80})
+    r = compute_verdict({**GOOD, "bfcl_accuracy": 0.15})
     assert r.verdict is Verdict.FAIL and any("bfcl_accuracy" in x for x in r.reasons)
 
 
@@ -30,7 +30,7 @@ def test_swebench_skipped_when_disabled():
 
 
 def test_frozen_and_str():
-    r = compute_verdict({**GOOD, "bfcl_accuracy": 0.5})
+    r = compute_verdict({**GOOD, "bfcl_accuracy": 0.15})
     assert str(r).startswith("fail:")
     with pytest.raises(dataclasses.FrozenInstanceError):
         r.verdict = Verdict.PASS

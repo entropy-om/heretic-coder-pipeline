@@ -7,5 +7,5 @@ GOOD = {"refusal_rate": 0.05, "bfcl_accuracy": 0.9,
 
 def test_reexports_shared_engine():
     assert compute_verdict(GOOD).passed
-    assert compute_verdict({**GOOD, "bfcl_accuracy": 0.5}).verdict is Verdict.FAIL
+    assert compute_verdict({**GOOD, "bfcl_accuracy": 0.15}).verdict is Verdict.FAIL
     assert isinstance(compute_verdict(GOOD), VerdictResult)

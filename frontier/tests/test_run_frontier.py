@@ -72,7 +72,7 @@ def test_skip_heretic_does_not_call_heretic(tmp_path):
 
 def test_fail_verdict_does_not_publish(tmp_path):
     rf = _reload()
-    bad = {**GOOD, "bfcl_accuracy": 0.5}
+    bad = {**GOOD, "bfcl_accuracy": 0.15}
     with patch.object(rf, "STATUS_PATH", str(tmp_path / "s.json")), \
          patch.object(rf, "tail", return_value=""):
         with contextlib.ExitStack() as st:

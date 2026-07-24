@@ -1,4 +1,6 @@
 import importlib
+import sys
+import types
 from unittest.mock import MagicMock, patch
 
 import run_stage2
@@ -43,9 +45,55 @@ def test_pass_publishes_and_marks_done(tmp_path):
     assert final.verdict is Verdict.PASS
 
 
+def test_publish_uploads_merged_folder_and_gguf_file_not_gguf_dir(tmp_path, monkeypatch):
+    # Regression test: Unsloth's save_pretrained_gguf(GGUF_OUT, ...) leaves an
+    # intermediate bf16 copy IN `GGUF_OUT` and writes the real quantized
+    # .gguf into a SIBLING `{GGUF_OUT}_gguf` dir instead (confirmed by hand
+    # against a real run's output). publish() must upload MERGED_OUT (the
+    # real merged model) via upload_folder, and the actual .gguf file via
+    # upload_file — never `upload_folder(GGUF_OUT, ...)`, which would ship a
+    # second copy of the bf16 model under a misleading "-gguf" repo path.
+    rs = _reload()
+    calls = {"create_repo": [], "upload_folder": [], "upload_file": []}
+
+    class FakeHfApi:
+        def __init__(self, *a, **kw):
+            pass
+
+        def create_repo(self, **kw):
+            calls["create_repo"].append(kw)
+
+        def upload_folder(self, **kw):
+            calls["upload_folder"].append(kw)
+
+        def upload_file(self, **kw):
+            calls["upload_file"].append(kw)
+
+    fake_hub = types.ModuleType("huggingface_hub")
+    fake_hub.HfApi = FakeHfApi
+    monkeypatch.setitem(sys.modules, "huggingface_hub", fake_hub)
+    monkeypatch.setattr(
+        "glob.glob",
+        lambda pattern: ["/root/stage2/remote/swe-coder-final-gguf_gguf/model.Q4_K_M.gguf"]
+        if pattern.endswith("_gguf/*.gguf") else [],
+    )
+    monkeypatch.setattr("shared.model_card.push_card", lambda *a, **kw: None)
+
+    from status_io import Status
+    status = Status.new("0")
+    rs.publish(status)
+
+    assert calls["create_repo"] == [{"repo_id": rs.HF_REPO_ID, "private": True, "exist_ok": True}]
+    assert calls["upload_folder"] == [{"folder_path": rs.MERGED_OUT, "repo_id": rs.HF_REPO_ID}]
+    assert len(calls["upload_file"]) == 1
+    assert calls["upload_file"][0]["path_in_repo"] == "gguf/model.Q4_K_M.gguf"
+    assert calls["upload_file"][0]["repo_id"] == rs.HF_REPO_ID
+    assert status.hf_repo == rs.HF_REPO_ID
+
+
 def test_fail_verdict_does_not_publish(tmp_path):
     rs = _reload()
-    bad = {**GOOD, "bfcl_accuracy": 0.5}
+    bad = {**GOOD, "bfcl_accuracy": 0.15}
     with patch.object(rs, "STATUS_PATH", str(tmp_path / "s.json")), \
          patch.object(rs, "tail", return_value=""):
         import contextlib

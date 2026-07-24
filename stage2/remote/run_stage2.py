@@ -109,10 +109,25 @@ PIPELINE_URL = "https://github.com/entropy-om/heretic-coder-pipeline"
 
 
 def publish(status: Status) -> None:
+    import glob
+
     from huggingface_hub import HfApi
     api = HfApi()
     api.create_repo(repo_id=HF_REPO_ID, private=True, exist_ok=True)
-    api.upload_folder(folder_path=GGUF_OUT, repo_id=HF_REPO_ID)
+    # The merged bf16 safetensors — the standard, directly-loadable HF model.
+    api.upload_folder(folder_path=MERGED_OUT, repo_id=HF_REPO_ID)
+    # Unsloth's save_pretrained_gguf(GGUF_OUT, ...) leaves an intermediate bf16
+    # copy IN `GGUF_OUT` itself and writes the actual quantized .gguf file(s)
+    # into a SIBLING `{GGUF_OUT}_gguf` directory instead — confirmed by hand
+    # (GGUF_OUT held 62GB of duplicate safetensors, not a .gguf, while the real
+    # 19.8GB quantized file sat one directory over). Upload that file
+    # specifically, never `upload_folder(GGUF_OUT, ...)` — that silently ships
+    # a second copy of the bf16 model with a misleading "-gguf" repo path and
+    # never ships the thing the folder name promises.
+    for gguf_path in glob.glob(os.path.join(f"{GGUF_OUT}_gguf", "*.gguf")):
+        api.upload_file(path_or_fileobj=gguf_path,
+                        path_in_repo=f"gguf/{os.path.basename(gguf_path)}",
+                        repo_id=HF_REPO_ID)
     # Every new repo gets a model card — never ship weights without one.
     try:
         from shared.model_card import push_card

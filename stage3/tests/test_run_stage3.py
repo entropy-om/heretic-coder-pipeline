@@ -44,7 +44,7 @@ def test_fail_verdict_no_publish(tmp_path):
     with patch.object(rs, "STATUS_PATH", str(tmp_path / "s.json")), \
          patch.object(rs, "tail", return_value=""):
         with contextlib.ExitStack() as st:
-            for p in _patches(rs, {**GOOD, "bfcl_accuracy": 0.5}):
+            for p in _patches(rs, {**GOOD, "bfcl_accuracy": 0.15}):
                 st.enter_context(p)
             rs.main()
             final = Status.read(str(tmp_path / "s.json"))
